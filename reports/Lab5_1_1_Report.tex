@@ -1,0 +1,102 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\geometry{a4paper, margin=20mm}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{titlesec}
+
+\title{\textbf{Lab 5 Simulation Report} \\ \large Modeling Latches and Flip-flops: Task 1-1}
+\author{\textbf{Neaz Mahmud, Rajdeep Shaw} \\ Applied Embedded Systems Lab}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction and Objectives}
+The objective of this laboratory exercise is to design, simulate, and implement an SR latch using VHDL dataflow modeling. The SR latch is one of the simplest memory elements in digital logic. Unlike a purely combinational circuit, its output is not determined only by the present values of the inputs; it also depends on the previously stored state. This makes it a useful introductory circuit for understanding how feedback can be used to store one bit of information.
+
+In this task, the latch was modeled in Vivado using two cross-coupled NOR gate equations. A behavioral simulation was performed to verify the set, reset, hold, and invalid states. The same design was then synthesized, implemented, and programmed onto the Basys 3 FPGA board using switch inputs and LED outputs.
+
+\section{Design Implementation and Logic Explanation}
+The SR latch was modeled using two cross-coupled NOR equations. The internal signals \texttt{Q\_i} and \texttt{Qbar\_i} form the feedback path required for storage. The output \texttt{Q} depends on the previous value of \texttt{Qbar} and the reset input \texttt{R}, while \texttt{Qbar} depends on the previous value of \texttt{Q} and the set input \texttt{S}. This feedback connection is what allows the latch to remember its state after the active input is removed.
+
+The design equations can be interpreted as:
+\begin{itemize}
+    \item \texttt{Q <= Qbar nor R}
+    \item \texttt{Qbar <= Q nor S}
+\end{itemize}
+
+Because both outputs feed back into the opposite NOR gate, the circuit has two stable states: \texttt{Q = 1, Qbar = 0} and \texttt{Q = 0, Qbar = 1}. The stable state depends on whether the circuit was most recently set or reset.
+
+The latch behavior follows the standard NOR-based SR latch operation:
+\begin{itemize}
+    \item \textbf{Set Operation:} When \texttt{S = '1'} and \texttt{R = '0'}, the latch stores a logic high value at \texttt{Q}.
+    \item \textbf{Reset Operation:} When \texttt{S = '0'} and \texttt{R = '1'}, the latch stores a logic low value at \texttt{Q}.
+    \item \textbf{Hold State:} When both \texttt{S} and \texttt{R} are low, the feedback path keeps the previous output state.
+    \item \textbf{Invalid State:} When both \texttt{S} and \texttt{R} are high, both outputs are forced low. This input condition is not used for normal operation.
+\end{itemize}
+
+Because the design intentionally contains combinational feedback, the \texttt{lab5\_prehook.tcl} script was assigned as the bitstream pre-hook to allow Vivado to generate the bitstream.
+
+\section{Simulation Results and Verification}
+A testbench was developed to apply set, reset, hold, and invalid input combinations. The provided Vivado waveform shows the behavioral simulation for \texttt{S\_tb}, \texttt{R\_tb}, \texttt{Q\_tb}, and \texttt{Qbar\_tb}. The waveform verifies that the latch stores its previous state when both inputs are low and changes state only when a valid set or reset input is applied.
+
+The waveform also confirms the complementary nature of the two outputs during valid latch operation. During set and reset states, \texttt{Q\_tb} and \texttt{Qbar\_tb} hold opposite values. During the invalid state, both outputs are forced low, which is why the \texttt{S = 1, R = 1} input combination is not used as a normal operating condition.
+
+\subsection{Expected Waveform Behavior}
+\begin{itemize}
+    \item \textbf{Initial/Reset Region:} The waveform begins with \texttt{R\_tb} asserted while \texttt{S\_tb} is low. This drives the latch into the reset state, where \texttt{Q\_tb = 0} and \texttt{Qbar\_tb = 1}.
+    \item \textbf{Set Region:} When \texttt{S\_tb} is asserted and \texttt{R\_tb} is low, the latch changes to the set state. In this region, \texttt{Q\_tb} rises to logic high and \texttt{Qbar\_tb} falls to logic low.
+    \item \textbf{Hold After Set:} After \texttt{S\_tb} returns low and \texttt{R\_tb} remains low, the outputs do not change. This confirms the memory behavior of the latch.
+    \item \textbf{Reset Region:} When \texttt{R\_tb} is asserted again while \texttt{S\_tb} is low, the latch returns to the reset state. \texttt{Q\_tb} becomes low and \texttt{Qbar\_tb} becomes high.
+    \item \textbf{Invalid Region:} When both \texttt{S\_tb} and \texttt{R\_tb} are high, both outputs become low. This condition is visible in the waveform and is treated as forbidden for normal latch operation.
+\end{itemize}
+
+\begin{figure}[h]
+    \centering
+    % Ensure lab5_1_1.png is in the same directory as this .tex file
+    \includegraphics[width=1\textwidth]{lab5_1_1.png}
+    \vspace{2cm}
+    \caption{Vivado behavioral simulation waveform demonstrating set, reset, hold, and invalid SR latch states.}
+    \label{fig:waveform}
+\end{figure}
+
+\section{Hardware Implementation (Basys 3)}
+The design was synthesized and implemented for the XC7A35T-1CPG236c (Basys 3) FPGA. The input and output ports were mapped using the XDC constraints file as follows:
+\begin{itemize}
+    \item \textbf{Inputs:} \texttt{SW0} is assigned to \texttt{S}, and \texttt{SW1} is assigned to \texttt{R}.
+    \item \textbf{Outputs:} \texttt{LED0} displays \texttt{Q}, and \texttt{LED1} displays \texttt{Qbar}.
+    \item \textbf{Implementation Note:} The bitstream pre-hook enables the known combinational loop required by the latch feedback structure.
+\end{itemize}
+
+During implementation, Vivado reports a combinational loop because the SR latch intentionally uses feedback. This is expected for this lab. The \texttt{lab5\_prehook.tcl} file acknowledges the known feedback loop by setting \texttt{ALLOW\_COMBINATORIAL\_LOOPS} for the relevant net, allowing bitstream generation to complete successfully.
+
+\subsection{Guide to check the functionality}
+The Physical Test Steps:
+\subsubsection{Test the Set}
+    \begin{itemize}
+        \item Flip SW0 UP (\texttt{S = 1}) and keep SW1 DOWN (\texttt{R = 0}).
+        \item Result: LED0 should turn ON and LED1 should turn OFF.
+    \end{itemize}
+
+\subsubsection{Test the Hold After Set}
+    \begin{itemize}
+        \item Flip SW0 DOWN and keep SW1 DOWN.
+        \item Result: LED0 should remain ON and LED1 should remain OFF.
+    \end{itemize}
+
+\subsubsection{Test the Reset}
+    \begin{itemize}
+        \item Keep SW0 DOWN and flip SW1 UP (\texttt{R = 1}).
+        \item Result: LED0 should turn OFF and LED1 should turn ON.
+    \end{itemize}
+
+\subsubsection{Test the Hold After Reset}
+\begin{itemize}
+    \item Flip SW1 DOWN so that both SW0 and SW1 are DOWN.
+    \item Result: LED0 should remain OFF and LED1 should remain ON.
+\end{itemize}
+
+\end{document}
